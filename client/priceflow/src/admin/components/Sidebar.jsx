@@ -1,11 +1,11 @@
-import React from "react";
+import {logout} from "../../api";
 import { Link } from "react-router-dom";
 import { FaHome, FaRegChartBar, FaRegFileAlt, FaRegListAlt, FaClipboardCheck } from "react-icons/fa";
 
 const Sidebar = () => {
   return (
     <div className="w-64 bg-cyan-500 text-white min-h-screen">
-      <div className="p-6 text-xl font-bold">PriceFlow</div>
+      <div role="button" tabIndex={0} title="Sign out" onClick={logout} onKeyDown={e=>{if(e.key==="Enter") logout()}} className="p-6 text-xl font-bold">PriceFlow</div>
       <ul className="space-y-4">
         <li>
           <Link to="/admin/dashboard" className="flex items-center space-x-2 p-4 hover:bg-cyan-700">
@@ -40,7 +40,7 @@ const Sidebar = () => {
         <li>
           <Link to="/admin/pricelist" className="flex items-center space-x-2 p-4 hover:bg-cyan-700">
             <FaRegFileAlt className="text-xl" />
-            <span>PriceList</span>
+            <span>Stocks</span>
           </Link>
         </li>
       </ul>

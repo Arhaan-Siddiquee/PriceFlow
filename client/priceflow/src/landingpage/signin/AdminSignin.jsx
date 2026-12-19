@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import {api} from "../../api";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 function AdminSignin() {
@@ -7,18 +8,19 @@ function AdminSignin() {
   const navigate = useNavigate();
 
   // Handle form submit
-  const handleSubmit = (e) => {
-    e.preventDefault(); // Prevent the page from refreshing
-    console.log("Admin Login Submitted:", { email, password });
-
-    // For now, we'll just navigate to the dashboard on form submission
-    // In a real app, you'd validate the credentials here
-    if (email && password) {
-      navigate("/admin/dashboard");
-    } else {
-      alert("Please fill in both email and password.");
-    }
-  };
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const button = form.querySelector("button")
+    button.disabled = true
+    try {
+      const {role} = await api("auth/signin", {
+        role: "admin", ...Object.fromEntries(new FormData(form))
+      })
+      navigate("/"+role+"/dashboard", {replace:true})
+    } catch (error) { alert(error.message) }
+    finally { button.disabled = false }
+  }
 
   return (
     <div className="flex justify-center items-center h-screen bg-gray-200">
@@ -26,7 +28,7 @@ function AdminSignin() {
         <h2 className="text-2xl font-semibold mb-4">Admin Sign In</h2>
         <form onSubmit={handleSubmit}>
           <input
-            type="email"
+            name="email" type="email"
             placeholder="Email"
             className="w-full p-2 mb-4 border border-gray-300 rounded"
             value={email}
@@ -34,7 +36,7 @@ function AdminSignin() {
             required
           />
           <input
-            type="password"
+            name="password" minLength={10} maxLength={128} type="password"
             placeholder="Password"
             className="w-full p-2 mb-4 border border-gray-300 rounded"
             value={password}
@@ -50,9 +52,9 @@ function AdminSignin() {
         </form>
         <div className="mt-4 text-center">
           <p>
-            Don't have an account?{" "}
-            <Link to="/signup/admin" className="text-blue-500 hover:underline">
-              Do a signup instead
+            Administrator accounts are configured by the operator.{" "}
+            <Link to="/signup/client" className="text-blue-500 hover:underline">
+              Client signup
             </Link>
           </p>
         </div>

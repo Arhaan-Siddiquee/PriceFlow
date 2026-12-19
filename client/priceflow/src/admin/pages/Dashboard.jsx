@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import PropTypes from 'prop-types'
+import {useData,title,details,timestamp,cancel} from '../../api'
+import {useNavigate} from 'react-router-dom'
+import { useState } from 'react';
 import {
   FaRobot,
   FaShieldAlt,
@@ -15,7 +18,7 @@ import {
   MdPriorityHigh
 } from 'react-icons/md';
 
-const QuickActionCard = ({ title, description, icon: Icon, variant }) => {
+const QuickActionCard = ({ title, description, icon: Icon, variant, onClick }) => {
   const variants = {
     primary: 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100',
     warning: 'bg-amber-50 text-amber-700 hover:bg-amber-100',
@@ -24,7 +27,7 @@ const QuickActionCard = ({ title, description, icon: Icon, variant }) => {
   };
 
   return (
-    <button className={`p-4 rounded-xl w-full text-left transition-colors ${variants[variant]}`}>
+    <button onClick={onClick} className={`p-4 rounded-xl w-full text-left transition-colors ${variants[variant]}`}>
       <div className="flex items-start gap-3">
         <Icon className="text-xl mt-1" />
         <div>
@@ -82,7 +85,7 @@ const TaskItem = ({ title, dueDate, priority, status }) => {
     <div className="p-4 bg-white rounded-lg shadow-sm">
       <div className="flex items-center justify-between">
         <h4 className="font-medium text-gray-800">{title}</h4>
-        <span className={`px-2 py-1 rounded-full text-xs ${priorityColors[priority]}`}>
+        <span className={`px-2 py-1 rounded-full text-xs ${priorityColors[priority==='CALL'?'low':'high']}`}>
           {priority.charAt(0).toUpperCase() + priority.slice(1)}
         </span>
       </div>
@@ -91,7 +94,7 @@ const TaskItem = ({ title, dueDate, priority, status }) => {
           <FaCalendar className="text-gray-400" />
           {dueDate}
         </div>
-        <span className={`px-2 py-1 rounded-full text-xs ${statusColors[status]}`}>
+        <span className={`px-2 py-1 rounded-full text-xs ${statusColors[status==='won'?'completed':status==='pending'?'pending':'inProgress']}`}>
           {status.replace(/([A-Z])/g, ' $1').trim()}
         </span>
       </div>
@@ -100,6 +103,10 @@ const TaskItem = ({ title, dueDate, priority, status }) => {
 };
 
 const Dashboard = () => {
+  const navigate=useNavigate()
+  const [cursor,setCursor]=useState('')
+  const {data,error,loading,refresh}=useData('signals'+cursor)
+  const items=data?.items || []
   const [selectedView, setSelectedView] = useState('all');
 
   return (
@@ -111,35 +118,35 @@ const Dashboard = () => {
             <h1 className="text-2xl font-bold text-gray-800">Dashboard</h1>
             <p className="text-gray-600 mt-1">Welcome back, Admin</p>
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow">
+          <button onClick={refresh} className="flex items-center gap-2 px-4 py-2 bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow">
             <MdNotifications className="text-gray-600" />
-            <span className="text-sm text-gray-600">Notifications</span>
+            <span className="text-sm text-gray-600">Refresh</span>
           </button>
         </div>
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <QuickActionCard
-            title="AI Assistant"
-            description="Get instant insights and recommendations"
+          <QuickActionCard onClick={()=>navigate('/admin/pricelist')}
+            title="Stock directory"
+            description="Browse NSE and BSE"
             icon={FaRobot}
             variant="primary"
           />
-          <QuickActionCard
-            title="Compliance Check"
-            description="2 tasks require immediate attention"
+          <QuickActionCard onClick={()=>navigate('/admin/analytics')}
+            title="Signal accuracy"
+            description="Review resolved outcomes"
             icon={FaShieldAlt}
             variant="warning"
           />
-          <QuickActionCard
-            title="Price Updates"
-            description="Review and approve new pricing"
+          <QuickActionCard onClick={()=>navigate('/admin/pricing')}
+            title="Daily closes"
+            description="View price history"
             icon={MdAttachMoney}
             variant="success"
           />
-          <QuickActionCard
-            title="Market Alerts"
-            description="3 new competitor activities"
+          <QuickActionCard onClick={()=>navigate('/admin/reports')}
+            title="Reports"
+            description="Review performance over time"
             icon={MdTrendingUp}
             variant="danger"
           />
@@ -154,10 +161,10 @@ const Dashboard = () => {
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-2">
                   <FaTasks className="text-indigo-600" />
-                  <h2 className="text-lg font-semibold text-gray-800">Priority Tasks</h2>
+                  <h2 className="text-lg font-semibold text-gray-800">Signal history</h2>
                 </div>
                 <div className="flex gap-2">
-                  {['all', 'pending', 'inProgress'].map((view) => (
+                  {['all', 'pending', 'resolved'].map((view) => (
                     <button
                       key={view}
                       onClick={() => setSelectedView(view)}
@@ -174,42 +181,29 @@ const Dashboard = () => {
                 </div>
               </div>
               <div className="space-y-4">
-                <TaskItem
-                  title="Review Q1 Pricing Strategy"
-                  dueDate="Today"
-                  priority="high"
-                  status="pending"
-                />
-                <TaskItem
-                  title="Compliance Documentation Update"
-                  dueDate="Tomorrow"
-                  priority="medium"
-                  status="inProgress"
-                />
-                <TaskItem
-                  title="Supplier Contract Review"
-                  dueDate="Next Week"
-                  priority="low"
-                  status="pending"
-                />
+                {error || (loading?'Loading…':!items.length?'No signals yet.':'')}
+                {items.filter(s=>selectedView==='all'||(selectedView==='pending'?s.status==='pending':['won','lost'].includes(s.status))).map(s=>
+                  <TaskItem key={s._id} title={title(s)+' · '+details(s)} dueDate={timestamp(s.createdAt)} priority={s.direction} status={s.status} />
+                )}
+                {data?.more && <button onClick={()=>setCursor('?before='+items.at(-1)._id)}>Older</button>}
               </div>
             </div>
 
-            {/* Upcoming Deadlines */}
+            {/* Upcoming expiries */}
             <div className="bg-white rounded-xl p-6 shadow-md">
               <div className="flex items-center gap-2 mb-6">
                 <FaCalendar className="text-indigo-600" />
-                <h2 className="text-lg font-semibold text-gray-800">Upcoming Deadlines</h2>
+                <h2 className="text-lg font-semibold text-gray-800">Upcoming expiries</h2>
               </div>
               <div className="space-y-4">
-                {[1, 2, 3].map((index) => (
-                  <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                {items.filter(s=>s.status==='pending').map((index) => (
+                  <div key={index._id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <h4 className="font-medium text-gray-800">Regulatory Filing #{index}</h4>
-                      <p className="text-sm text-gray-600 mt-1">Due in {index * 2} days</p>
+                      <h4 className="font-medium text-gray-800">{title(index)}</h4>
+                      <p className="text-sm text-gray-600 mt-1">{timestamp(index.expiresAt)}</p>
                     </div>
-                    <button className="px-3 py-1 text-sm text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
-                      View Details
+                    <button disabled={Date.parse(index.expiresAt)<=Date.now()} onClick={()=>cancel(index,refresh)} className="px-3 py-1 text-sm text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+                      Cancel
                     </button>
                   </div>
                 ))}
@@ -227,36 +221,13 @@ const Dashboard = () => {
                     <MdNotifications className="text-indigo-600" />
                     <h2 className="text-lg font-semibold text-gray-800">Recent Updates</h2>
                   </div>
-                  <button className="text-sm text-indigo-600 hover:text-indigo-700">
-                    View All
+                  <button onClick={()=>{setCursor('');setSelectedView('all');refresh()}} className="text-sm text-indigo-600 hover:text-indigo-700">
+                    Latest
                   </button>
                 </div>
               </div>
               <div className="divide-y">
-                <NotificationItem
-                  type="alert"
-                  title="Price Change Alert"
-                  description="Competitor decreased prices by 15% in Category A"
-                  time="2 hours ago"
-                />
-                <NotificationItem
-                  type="warning"
-                  title="Compliance Update"
-                  description="New regulatory requirements effective next month"
-                  time="5 hours ago"
-                />
-                <NotificationItem
-                  type="success"
-                  title="Goal Achieved"
-                  description="Monthly revenue target exceeded by 12%"
-                  time="1 day ago"
-                />
-                <NotificationItem
-                  type="info"
-                  title="System Update"
-                  description="New features available in the pricing module"
-                  time="2 days ago"
-                />
+                {items.slice(0,4).map(s=><NotificationItem key={s._id} type={s.status==='won'?'success':s.status==='lost'?'alert':'info'} title={title(s)} description={details(s)} time={timestamp(s.updatedAt)} />)}
               </div>
             </div>
           </div>
@@ -267,3 +238,23 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
+
+QuickActionCard.propTypes = {
+  title: PropTypes.string,
+  description: PropTypes.string,
+  icon: PropTypes.elementType,
+  variant: PropTypes.string,
+  onClick: PropTypes.func
+}
+NotificationItem.propTypes = {
+  title: PropTypes.string,
+  time: PropTypes.string,
+  type: PropTypes.string,
+  description: PropTypes.string
+}
+TaskItem.propTypes = {
+  title: PropTypes.string,
+  dueDate: PropTypes.string,
+  priority: PropTypes.string,
+  status: PropTypes.string
+}

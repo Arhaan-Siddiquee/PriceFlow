@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { FaBox, FaSearch, FaFilter, FaDownload, FaEllipsisV, FaCheckCircle, FaTruck, FaClock, FaExclamationCircle } from 'react-icons/fa';
+import {download} from '../../api'
+import { useState } from 'react';
+import { FaBox, FaSearch, FaFilter, FaDownload, FaEllipsisV, FaCheckCircle, FaTruck, FaClock } from 'react-icons/fa';
 
 const Orders = () => {
   const [selectedFilter, setSelectedFilter] = useState('all');
@@ -38,6 +39,7 @@ const Orders = () => {
     },
   ];
 
+  const filtered=mockOrders.filter(row=>(selectedFilter==='all'||row.status===selectedFilter) && JSON.stringify(Object.values(row)).toLowerCase().includes(searchQuery.trim().toLowerCase()))
   const getStatusColor = (status) => {
     switch (status) {
       case 'delivered':
@@ -69,10 +71,10 @@ const Orders = () => {
       {/* Header Section */}
       <div className="flex justify-between items-center mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Order Management</h1>
+          <h1 className="text-2xl font-bold text-gray-800">Order Management · Demo only</h1>
           <p className="text-gray-600">Track and manage pharmaceutical orders</p>
         </div>
-        <button className="bg-blue-600 text-white px-6 py-2 rounded-lg flex items-center hover:bg-blue-700 transition-colors">
+        <button disabled title="Demo only" className="bg-blue-600 text-white px-6 py-2 rounded-lg flex items-center hover:bg-blue-700 transition-colors">
           <FaBox className="mr-2" />
           New Order
         </button>
@@ -170,7 +172,7 @@ const Orders = () => {
               <FaFilter className="absolute right-3 top-3 text-gray-400 pointer-events-none" />
             </div>
 
-            <button className="bg-gray-50 text-gray-600 px-4 py-2 rounded-lg flex items-center hover:bg-gray-100">
+            <button onClick={()=>download("demo",filtered)} className="bg-gray-50 text-gray-600 px-4 py-2 rounded-lg flex items-center hover:bg-gray-100">
               <FaDownload className="mr-2" />
               Export
             </button>
@@ -196,7 +198,7 @@ const Orders = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {mockOrders.map((order) => (
+              {filtered.map((order) => (
                 <tr key={order.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 text-sm font-medium text-blue-600">{order.id}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{order.client}</td>
@@ -218,7 +220,7 @@ const Orders = () => {
                   <td className="px-6 py-4 text-sm text-gray-700">{order.orderDate}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{order.deliveryDate}</td>
                   <td className="px-6 py-4 text-right">
-                    <button className="text-gray-400 hover:text-gray-600">
+                    <button onClick={()=>alert(JSON.stringify(order,null,2))} className="text-gray-400 hover:text-gray-600">
                       <FaEllipsisV />
                     </button>
                   </td>
