@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import {api} from "../../api";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 function ClientSignin() {
@@ -7,18 +8,19 @@ function ClientSignin() {
   const navigate = useNavigate();
 
   // Handle form submit
-  const handleSubmit = (e) => {
-    e.preventDefault(); // Prevent the page from refreshing
-    console.log("Client Login Submitted:", { email, password });
-
-    // For now, we'll just navigate to the client dashboard
-    // In a real app, you'd validate the credentials here
-    if (email && password) {
-      navigate("/client/dashboard");
-    } else {
-      alert("Please fill in both email and password.");
-    }
-  };
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const button = form.querySelector("button")
+    button.disabled = true
+    try {
+      const {role} = await api("auth/signin", {
+        role: "client", ...Object.fromEntries(new FormData(form))
+      })
+      navigate("/"+role+"/dashboard", {replace:true})
+    } catch (error) { alert(error.message) }
+    finally { button.disabled = false }
+  }
 
   return (
     <div className="flex justify-center items-center h-screen bg-gray-200">
@@ -26,7 +28,7 @@ function ClientSignin() {
         <h2 className="text-2xl font-semibold mb-4">Client Sign In</h2>
         <form onSubmit={handleSubmit}>
           <input
-            type="email"
+            name="email" type="email"
             placeholder="Email"
             className="w-full p-2 mb-4 border border-gray-300 rounded"
             value={email}
@@ -34,7 +36,7 @@ function ClientSignin() {
             required
           />
           <input
-            type="password"
+            name="password" minLength={10} maxLength={128} type="password"
             placeholder="Password"
             className="w-full p-2 mb-4 border border-gray-300 rounded"
             value={password}
@@ -50,7 +52,7 @@ function ClientSignin() {
         </form>
         <div className="mt-4 text-center">
           <p>
-            Don't have an account?{" "}
+            Don’t have an account?{" "}
             <Link to="/signup/client" className="text-green-500 hover:underline">
               Do a signup instead
             </Link>

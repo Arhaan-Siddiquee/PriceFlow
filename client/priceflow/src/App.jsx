@@ -1,29 +1,30 @@
-import React from "react";
-import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
+import {lazy,Suspense} from "react";
+import {useData} from "./api";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Sidebar from "./admin/components/Sidebar";
-import Dashboard from "./admin/pages/Dashboard";
-import Pricing from "./admin/pages/Pricing";
-import Compliance from "./admin/pages/Compliance";
-import Analytics from "./admin/pages/Analytics";
-import Reports from "./admin/pages/Reports";
+const Dashboard = lazy(()=>import("./admin/pages/Dashboard"));
+const Pricing = lazy(()=>import("./admin/pages/Pricing"));
+const Compliance = lazy(()=>import("./admin/pages/Compliance"));
+const Analytics = lazy(()=>import("./admin/pages/Analytics"));
+const Reports = lazy(()=>import("./admin/pages/Reports"));
 import LandingPage from "./landingpage/LandingPage";
 import AdminSignin from "./landingpage/signin/AdminSignin";
 import ClientSignin from "./landingpage/signin/ClientSignin";
 import AdminSignup from "./landingpage/signup/AdminSignup";
 import ClientSignup from "./landingpage/signup/ClientSignup";
-import ClientDashboard from "./clientportal/pages/ClientDashboard";
+const ClientDashboard = lazy(()=>import("./clientportal/pages/ClientDashboard"));
 import Navbar from "./landingpage/Navbar";
-import CliCompliance from "./clientportal/pages/CliCompliance";
-import Invoices from "./clientportal/pages/Invoices";
-import Orders from "./clientportal/pages/Orders";
-import Products from "./clientportal/pages/Products";
+const CliCompliance = lazy(()=>import("./clientportal/pages/CliCompliance"));
+const Invoices = lazy(()=>import("./clientportal/pages/Invoices"));
+const Orders = lazy(()=>import("./clientportal/pages/Orders"));
+const Products = lazy(()=>import("./clientportal/pages/Products"));
 import CliSidebar from "./clientportal/components/CliSidebar";
-import PriceList from "./admin/pages/PriceList";
+const PriceList = lazy(()=>import("./admin/pages/PriceList"));
 
 function App() {
   return (
     <Router>
-      <RouteWithNavbar />
+      <Suspense fallback="Loading…"><RouteWithNavbar /></Suspense>
     </Router>
   );
 }
@@ -31,6 +32,11 @@ function App() {
 function RouteWithNavbar() {
   const location = useLocation(); // Now inside the Router
 
+  const role = location.pathname.match(/^\/(admin|client)(?:\/|$)/i)?.[1].toLowerCase()
+  const session = useData(role ? "session" : null)
+  if(role && session.loading) return "Checking session…"
+  if(role && session.error) return <button onClick={session.refresh}>{session.error} · Retry</button>
+  if(role && session.data?.role !== role) return <Navigate replace to={"/signin/"+role} />
   return (
     <>
       {/* Render Navbar only if the current path is the homepage ("/") */}
@@ -54,6 +60,7 @@ function RouteWithNavbar() {
               <Sidebar />
               <div className="flex-1 bg-gray-100 p-6">
                 <Routes>
+                  <Route path="*" element={<Navigate replace to={"/"+role+"/dashboard"} />} />
                   <Route path="dashboard" element={<Dashboard />} />
                   <Route path="pricing" element={<Pricing />} />
                   <Route path="compliance" element={<Compliance />} />
@@ -74,6 +81,7 @@ function RouteWithNavbar() {
               <CliSidebar />
               <div className="flex-1 bg-gray-100 p-6">
                 <Routes>
+                  <Route path="*" element={<Navigate replace to={"/"+role+"/dashboard"} />} />
                   <Route path="dashboard" element={<ClientDashboard />} />
                   <Route path="compliance" element={<CliCompliance />} />
                   <Route path="invoices" element={<Invoices />} />
@@ -84,6 +92,7 @@ function RouteWithNavbar() {
             </div>
           }
         />
+      <Route path="*" element={<Navigate replace to="/" />} />
       </Routes>
     </>
   );

@@ -1,17 +1,15 @@
-import React, { useState } from 'react';
-import { 
-  FaBrain, 
-  FaChartPie, 
+import PropTypes from 'prop-types'
+import {useData,pct} from '../../api'
+import { useState } from 'react';
+import {
+  FaBrain,
   FaGlobe,
-  FaChartArea,
   FaPercent,
   FaExclamationTriangle,
   FaBoxes
 } from 'react-icons/fa';
-import { 
-  MdTrendingUp, 
+import {
   MdInsights,
-  MdCompare
 } from 'react-icons/md';
 
 const PredictiveCard = ({ title, prediction, confidence, trend, icon: Icon }) => (
@@ -24,9 +22,9 @@ const PredictiveCard = ({ title, prediction, confidence, trend, icon: Icon }) =>
         </div>
         <p className="text-2xl font-bold mt-3 text-gray-800">{prediction}</p>
         <div className="flex items-center mt-2 gap-2">
-          <span className="text-sm text-gray-500">Confidence:</span>
+          <span className="text-sm text-gray-500">Share:</span>
           <div className="w-24 h-2 bg-gray-200 rounded-full">
-            <div 
+            <div
               className="h-full bg-indigo-600 rounded-full"
               style={{ width: `${confidence}%` }}
             />
@@ -35,7 +33,7 @@ const PredictiveCard = ({ title, prediction, confidence, trend, icon: Icon }) =>
         </div>
       </div>
       <span className={`text-sm ${trend >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
-        {trend >= 0 ? '↑' : '↓'} {Math.abs(trend)}%
+        {trend}
       </span>
     </div>
   </div>
@@ -58,17 +56,17 @@ const InsightCard = ({ title, insights }) => (
   </div>
 );
 
-const MarketAnalysis = ({ data }) => (
+const MarketAnalysis = ({ data,days,setDays }) => (
   <div className="bg-white rounded-xl p-6 shadow-md">
     <div className="flex items-center justify-between mb-6">
       <div className="flex items-center gap-2">
         <FaGlobe className="text-indigo-600 text-xl" />
         <h3 className="text-gray-700 font-medium">Market Analysis</h3>
       </div>
-      <select className="px-3 py-1 border rounded-lg text-sm text-gray-600">
-        <option>Last 30 days</option>
-        <option>Last 90 days</option>
-        <option>Last year</option>
+      <select value={days} onChange={e=>setDays(e.target.value)} className="px-3 py-1 border rounded-lg text-sm text-gray-600">
+        <option value="0">All time</option><option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+        <option value="365">Last year</option>
       </select>
     </div>
     <div className="grid grid-cols-2 gap-4">
@@ -78,12 +76,12 @@ const MarketAnalysis = ({ data }) => (
           <p className="text-lg font-semibold mt-1">{item.value}</p>
           <div className="flex items-center gap-2 mt-2">
             <div className="flex-1 h-1.5 bg-gray-200 rounded-full">
-              <div 
+              <div
                 className="h-full bg-indigo-600 rounded-full"
                 style={{ width: `${item.share}%` }}
               />
             </div>
-            <span className="text-sm text-gray-600">{item.share}%</span>
+            <span className="text-sm text-gray-600">{pct(item.share)}</span>
           </div>
         </div>
       ))}
@@ -107,22 +105,13 @@ const RiskIndicator = ({ level, description }) => {
 };
 
 const Analytics = () => {
-  const [activeView, setActiveView] = useState('predictive');
-
-  const marketData = [
-    { category: 'Generic Drugs', value: '$2.4M', share: 45 },
-    { category: 'Branded Drugs', value: '$3.1M', share: 55 },
-    { category: 'OTC Products', value: '$1.2M', share: 25 },
-    { category: 'Specialty Drugs', value: '$4.5M', share: 75 }
-  ];
-
-  const aiInsights = [
-    "Seasonal demand for antihistamines expected to increase by 45% in the next quarter",
-    "Price sensitivity analysis suggests optimal pricing at $42.99 for new generic launch",
-    "Competitor product launches may impact market share by 12% in Q3",
-    "Customer segmentation shows growing demand in rural markets"
-  ];
-
+  const [activeView,setActiveView]=useState('assets')
+  const [days,setDays]=useState('0')
+  const {data:a,error,loading}=useData('analytics?days='+days)
+  const share=n=>a?.total?Math.round(100*n/a.total):0
+  const groups=activeView==='assets'?a?.assets:activeView==='months'?a?.months:a?[{...a,label:'All signals'}]:[]
+  const marketData=(groups || []).map(r=>({category:r.symbol?r.label.slice(0,3)+' · '+r.symbol:r.label,value:r.won+' wins / '+r.lost+' losses',share:r.accuracy}))
+  const aiInsights=a?['Total: '+a.total,'Resolved: '+a.resolved,'Pending: '+a.pending,'Cancelled: '+a.cancelled]:[]
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -130,16 +119,16 @@ const Analytics = () => {
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-bold text-gray-800">Advanced Analytics</h1>
-            <p className="text-gray-600 mt-1">AI-Powered Insights & Predictive Analysis</p>
+            <p className="text-gray-600 mt-1">{error || (loading?'Loading…':'Manual signals · '+pct(a?.accuracy)+' accuracy')}</p>
           </div>
           <div className="flex gap-2">
-            {['predictive', 'market', 'risk'].map((view) => (
+            {['assets','months','overall'].map((view) => (
               <button
                 key={view}
                 onClick={() => setActiveView(view)}
                 className={`px-4 py-2 rounded-lg transition-colors ${
-                  activeView === view 
-                    ? 'bg-indigo-600 text-white' 
+                  activeView === view
+                    ? 'bg-indigo-600 text-white'
                     : 'bg-white text-gray-600 hover:bg-gray-50'
                 }`}
               >
@@ -152,24 +141,24 @@ const Analytics = () => {
         {/* Predictive Analytics Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <PredictiveCard
-            title="Demand Forecast"
-            prediction="15.2K units"
-            confidence={92}
-            trend={8.5}
+            title="Wins"
+            prediction={(a?.won) ?? "—"}
+            confidence={share(a?.won)}
+            trend=""
             icon={FaBrain}
           />
           <PredictiveCard
-            title="Price Optimization"
-            prediction="$42.99"
-            confidence={88}
-            trend={-2.3}
+            title="Losses"
+            prediction={(a?.lost) ?? "—"}
+            confidence={share(a?.lost)}
+            trend=""
             icon={FaPercent}
           />
           <PredictiveCard
-            title="Stock Prediction"
-            prediction="4.8K units"
-            confidence={85}
-            trend={5.2}
+            title="Unresolved / cancelled"
+            prediction={(a && a.pending+a.cancelled) ?? "—"}
+            confidence={share(a && a.pending+a.cancelled)}
+            trend=""
             icon={FaBoxes}
           />
         </div>
@@ -178,36 +167,36 @@ const Analytics = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Market Analysis */}
           <div className="lg:col-span-2">
-            <MarketAnalysis data={marketData} />
+            <MarketAnalysis data={marketData} days={days} setDays={setDays} />
           </div>
 
           {/* AI Insights */}
           <div>
-            <InsightCard 
-              title="AI-Powered Insights" 
+            <InsightCard
+              title="Signal counts"
               insights={aiInsights}
             />
           </div>
         </div>
 
-        {/* Risk Analysis */}
+        {/* Calculation notes */}
         <div className="bg-white rounded-xl p-6 shadow-md">
           <div className="flex items-center gap-2 mb-6">
             <FaExclamationTriangle className="text-indigo-600 text-xl" />
-            <h3 className="text-gray-700 font-medium">Risk Analysis</h3>
+            <h3 className="text-gray-700 font-medium">Calculation notes</h3>
           </div>
           <div className="space-y-3">
-            <RiskIndicator 
-              level="high" 
-              description="Supply chain disruption risk due to raw material shortage"
+            <RiskIndicator
+              level="high"
+              description="Closing prices are historical references, not executable quotes."
             />
-            <RiskIndicator 
-              level="medium" 
-              description="Pricing pressure from new market entrants"
+            <RiskIndicator
+              level="medium"
+              description="Flat and missing closes are excluded from accuracy."
             />
-            <RiskIndicator 
-              level="low" 
-              description="Regulatory compliance risk"
+            <RiskIndicator
+              level="low"
+              description="Accuracy uses wins and losses only."
             />
           </div>
         </div>
@@ -216,4 +205,25 @@ const Analytics = () => {
   );
 };
 
-export default Analytics; 
+export default Analytics;
+
+PredictiveCard.propTypes = {
+  title: PropTypes.string,
+  prediction: PropTypes.node,
+  confidence: PropTypes.number,
+  trend: PropTypes.string,
+  icon: PropTypes.elementType
+}
+InsightCard.propTypes = {
+  title: PropTypes.string,
+  insights: PropTypes.array
+}
+MarketAnalysis.propTypes = {
+  data: PropTypes.array,
+  days: PropTypes.string,
+  setDays: PropTypes.func
+}
+RiskIndicator.propTypes = {
+  level: PropTypes.string,
+  description: PropTypes.string
+}
