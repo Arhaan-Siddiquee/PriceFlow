@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://priceflow-slok.onrender.com/api/:path*" },
+    { "source": "/signup/:path*", "destination": "/index.html" },
+    { "source": "/signin/:path*", "destination": "/index.html" },
+    { "source": "/client/:path*", "destination": "/index.html" },
+    { "source": "/admin/:path*", "destination": "/index.html" }
+  ]
+}
