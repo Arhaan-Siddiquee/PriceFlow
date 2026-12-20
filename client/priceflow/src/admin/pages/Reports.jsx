@@ -3,11 +3,11 @@ import {useData,pct,download,title,details} from '../../api'
 import { useState } from 'react';
 import { 
   FiDownload,
-  FiDollarSign,
+  FiBarChart2,
   FiTrendingUp,
   FiActivity 
 } from 'react-icons/fi';
-import { RiMedicineBottleLine } from 'react-icons/ri';
+import { RiStockLine } from 'react-icons/ri';
 
   const KPICard = ({ title, value, icon, trend, color }) => (
     <div className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
@@ -31,12 +31,12 @@ import { RiMedicineBottleLine } from 'react-icons/ri';
   const SimpleBarChart = ({ data }) => (
     <div className="relative h-64 w-full flex items-end justify-between gap-2 p-4">
       {data.map((item, index) => {
-        const height = (item.value / Math.max(...data.map(d => d.value))) * 100;
+        const height = (item.value / Math.max(...data.map(d => d.value))) * 155;
         return (
           <div key={index} className="relative flex-1 flex flex-col items-center">
             <div 
               className="w-full bg-blue-500 rounded-t"
-              style={{ height: `${height}%` }}
+              style={{ height: `${height}px` }}
             />
             <span className="text-sm mt-2">{item.name}</span>
             <span className="text-xs text-gray-500">{item.value}</span>
@@ -78,14 +78,14 @@ const Reports = () => {
         <KPICard
           title="Total"
           value={a?.total ?? "—"}
-          icon={<FiDollarSign size={24} className="text-green-500" />}
+          icon={<FiBarChart2 size={24} className="text-green-500" />}
           trend="All manual signals"
           color="bg-green-50"
         />
         <KPICard
           title="Won"
           value={a?.won ?? "—"}
-          icon={<RiMedicineBottleLine size={24} className="text-blue-500" />}
+          icon={<RiStockLine size={24} className="text-blue-500" />}
           trend="Successful"
           color="bg-blue-50"
         />
@@ -146,7 +146,7 @@ const Reports = () => {
                   </button>
                 </div>
               </div>
-              <SimpleBarChart data={counts} />
+              {counts.length ? <SimpleBarChart data={counts} /> : <p>No signals recorded in this period.</p>}
             </div>
           )}
 
@@ -158,7 +158,7 @@ const Reports = () => {
                   <div key={item.label} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center">
-                        <RiMedicineBottleLine size={24} className="text-blue-500" />
+                        <RiStockLine size={24} className="text-blue-500" />
                       </div>
                       <div>
                         <h4 className="font-medium">{item.symbol}</h4>
