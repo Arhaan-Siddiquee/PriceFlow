@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
-const base = (import.meta.env.VITE_API_BASE || "").trim().replace(/\/+$/, "").replace(/\/api$/, "");
-const unreachable = "PriceFlow API unavailable. Start the backend or check the API address.";
+const base = (import.meta.env?.VITE_API_BASE || "").trim().replace(/\/+$/, "").replace(/\/api$/, "");
+function temporary(message) {
+  return Object.assign(Error(message), { retryable: true });
+}
 
 export async function api(path, body, signal) {
   const controller = new AbortController();
@@ -12,25 +14,36 @@ export async function api(path, body, signal) {
   try {
     const res = await fetch(base + "/api/" + path, {
       credentials: "include",
+      cache: "no-store",
+      headers: { Accept: "application/json", ...(body && { "Content-Type": "application/json" }) },
       signal: controller.signal,
       ...(body && {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
     });
-    const data = await res.json().catch(() => { throw Error(unreachable); });
+    const data = await res.json().catch(() => {
+      if (res.status === 429) throw Error("Too many requests. Try again in a minute.");
+      if (res.status === 403) throw Error("The request was blocked. Check your network and browser settings.");
+      if (res.status >= 400 && res.status < 500) throw Error("API request failed (HTTP " + res.status + ").");
+      throw temporary("The server returned an unexpected response (HTTP " + res.status + "). Try again shortly.");
+    });
     if (!res.ok) {
-      const role = location.pathname.match(/^\/(admin|client)(?:\/|$)/i)?.[1];
+      const role = globalThis.location?.pathname.match(/^\/(admin|client)(?:\/|$)/i)?.[1];
       if (res.status === 401 && role && !path.startsWith("auth/"))
         location.replace("/signin/" + role.toLowerCase() + location.search);
-      throw Error(data.message || "Request failed");
+      if ([502, 503, 504].includes(res.status) && !path.startsWith("auth/"))
+        throw temporary(data?.message || "Service temporarily unavailable.");
+      throw Error(data?.message || "Request failed");
     }
     return data;
   } catch (error) {
-    if (controller.signal.aborted && !signal?.aborted)
-      throw Error("The server took too long to respond. Please retry.");
-    if (error instanceof TypeError) throw Error(unreachable);
+    if (signal?.aborted) throw signal.reason;
+    if (controller.signal.aborted) throw temporary("The server took too long to respond. Please retry.");
+    if (error instanceof TypeError) {
+      if (navigator.onLine === false) throw Error("You’re offline. Reconnect and try again.");
+      throw temporary("Couldn’t reach PriceFlow. Check your connection and try again.");
+    }
     throw error;
   } finally {
     clearTimeout(timer);

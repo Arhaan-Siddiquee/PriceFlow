@@ -7,7 +7,7 @@
     "build": "npm run build --prefix client/priceflow",
     "start": "node server/src/server.js",
     "dev": "npm run build && npm start",
-    "test": "npm test --prefix server",
+    "test": "node --test client/priceflow/test/auth.test.js && npm test --prefix server",
     "lint": "npm run lint --prefix client/priceflow"
   }
 }

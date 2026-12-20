@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { authenticate } from "../authRequest";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { api } from "../api";
@@ -13,28 +14,31 @@ export default function Auth() {
   const [visible, see] = useState(false),
     [busy, wait] = useState(false),
     [error, setError] = useState("");
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
   const navigate = useNavigate();
   const next = new URLSearchParams(search).has("q");
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setError("");
-    wait(true);
+    wait("Connecting…");
     const body = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const { role } = await api("auth/" + (signup ? "signup" : "signin"), {
-        ...body,
-        role: admin ? "admin" : "client",
-      });
-      const session = await api("session");
-      if (!role || session.role !== role) {
-        throw Error("Your browser did not keep the session. Allow cookies and use the same site for the app and API.");
-      }
+      const role = await authenticate(
+        api, signup ? "signup" : "signin", { ...body, role: admin ? "admin" : "client" },
+        controller.signal, () => wait("Waiting for server…"),
+      );
+      if (controller.signal.aborted) return;
       navigate("/" + role + "/" + (next ? (admin ? "pricelist" : "products") + search : "dashboard"), {
         replace: true,
       });
     } catch (e) {
-      setError(e.message);
+      if (controller.signal.aborted) return;
+      request.current = null;
+      setError(e.name === "TimeoutError" ? "Server startup timed out. Please try again." : e.message);
       wait(false);
     }
   }
@@ -98,8 +102,8 @@ export default function Auth() {
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
-        <button disabled={busy} className="lime">
-          {busy ? "Connecting…" : signup ? "Create account" : "Log in"}
+        <button disabled={!!busy} className="lime">
+          {busy || (signup ? "Create account" : "Log in")}
           <ArrowRight />
         </button>
         <p>
