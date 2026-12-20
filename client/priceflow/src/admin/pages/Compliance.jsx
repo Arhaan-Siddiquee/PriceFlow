@@ -1,3 +1,4 @@
+import {download} from '../../api'
 import PropTypes from 'prop-types'
 import { useState } from 'react';
 import {
@@ -77,7 +78,7 @@ const DocumentCard = ({ title, type, lastUpdated, status }) => {
       </div>
       <div className="flex items-center gap-4">
         {statusIcons[status]}
-        <button disabled title="Demo only" className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+        <button onClick={()=>download("demo-document",{title,type,lastUpdated,status})} title="Download demo metadata" className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
           <FaDownload className="text-gray-600" />
         </button>
       </div>
@@ -122,9 +123,9 @@ const Compliance = () => {
               <MdWarning className="text-amber-600" />
               <span className="text-sm">View Alerts</span>
             </button>
-            <button disabled title="Demo only" className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
+            <button onClick={()=>{filter(false);search("")}} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
               <MdUpdate />
-              <span className="text-sm">Update Status</span>
+              <span className="text-sm">Reset filters</span>
             </button>
           </div>
         </div>

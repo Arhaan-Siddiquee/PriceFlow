@@ -3,7 +3,7 @@ import {useData,title,details,timestamp,cancel} from '../../api'
 import {useNavigate} from 'react-router-dom'
 import { useState } from 'react';
 import {
-  FaRobot,
+  FaChartLine,
   FaShieldAlt,
   FaExclamationCircle,
   FaCheckCircle,
@@ -12,7 +12,7 @@ import {
   FaTasks
 } from 'react-icons/fa';
 import {
-  MdAttachMoney,
+  MdShowChart,
   MdTrendingUp,
   MdNotifications,
   MdPriorityHigh
@@ -129,7 +129,7 @@ const Dashboard = () => {
           <QuickActionCard onClick={()=>navigate('/admin/pricelist')}
             title="Stock directory"
             description="Browse NSE and BSE"
-            icon={FaRobot}
+            icon={FaChartLine}
             variant="primary"
           />
           <QuickActionCard onClick={()=>navigate('/admin/analytics')}
@@ -141,7 +141,7 @@ const Dashboard = () => {
           <QuickActionCard onClick={()=>navigate('/admin/pricing')}
             title="Daily closes"
             description="View price history"
-            icon={MdAttachMoney}
+            icon={MdShowChart}
             variant="success"
           />
           <QuickActionCard onClick={()=>navigate('/admin/reports')}

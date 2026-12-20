@@ -74,9 +74,9 @@ const Orders = () => {
           <h1 className="text-2xl font-bold text-gray-800">Order Management · Demo only</h1>
           <p className="text-gray-600">Track and manage pharmaceutical orders</p>
         </div>
-        <button disabled title="Demo only" className="bg-blue-600 text-white px-6 py-2 rounded-lg flex items-center hover:bg-blue-700 transition-colors">
+        <button onClick={()=>{setSelectedFilter('all');setSearchQuery('')}} className="bg-blue-600 text-white px-6 py-2 rounded-lg flex items-center hover:bg-blue-700 transition-colors">
           <FaBox className="mr-2" />
-          New Order
+          Reset filters
         </button>
       </div>
 

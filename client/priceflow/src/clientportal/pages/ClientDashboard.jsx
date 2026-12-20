@@ -1,4 +1,5 @@
 import {useData,pct} from '../../api'
+import {Link} from 'react-router-dom'
 import { useState } from 'react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
@@ -28,28 +29,29 @@ const ClientDashboard = () => {
 
       {/* Quick Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+        <Link to="/client/invoices?status=all" className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <h3 className="text-gray-500 text-sm font-medium">Total signals</h3>
           <p className="text-2xl font-bold text-gray-800 mt-2">{a?.total ?? "—"}</p>
           <span className="text-green-500 text-sm font-medium">Manual</span>
-        </div>
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+        </Link>
+        <Link to="/client/invoices?status=pending" className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <h3 className="text-gray-500 text-sm font-medium">Pending</h3>
           <p className="text-2xl font-bold text-gray-800 mt-2">{a?.pending ?? "—"}</p>
           <span className="text-green-500 text-sm font-medium">Awaiting outcome</span>
-        </div>
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+        </Link>
+        <Link to="/client/invoices?status=cancelled" className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <h3 className="text-gray-500 text-sm font-medium">Cancelled</h3>
           <p className="text-2xl font-bold text-gray-800 mt-2">{a?.cancelled ?? "—"}</p>
           <span className="text-green-500 text-sm font-medium">Excluded</span>
-        </div>
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+        </Link>
+        <Link to="/client/invoices?status=resolved" className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <h3 className="text-gray-500 text-sm font-medium">Accuracy</h3>
           <p className="text-2xl font-bold text-gray-800 mt-2">{pct(a?.accuracy)}</p>
           <span className="text-red-500 text-sm font-medium">Resolved only</span>
-        </div>
+        </Link>
       </div>
 
+      {!series.length ? <div className="empty bg-white">{loading?'Loading history…':error || 'Your results will appear here after you record a signal.'}<Link className="lime" to="/client/products">Explore stocks →</Link></div> : <>
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {/* Monthly signal count */}
@@ -60,10 +62,10 @@ const ClientDashboard = () => {
               <LineChart data={series}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="label" />
-                <YAxis />
+                <YAxis allowDecimals={false} width={32} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="total" stroke="#3B82F6" strokeWidth={2} />
+                <Line type="monotone" dataKey="total" stroke="#c2fb74" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -77,18 +79,18 @@ const ClientDashboard = () => {
               <BarChart data={series}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="label" />
-                <YAxis />
+                <YAxis allowDecimals={false} width={32} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="won" fill="#3B82F6" />
-                <Bar dataKey="lost" fill="#60A5FA" />
+                <Bar dataKey="won" fill="#c2fb74" />
+                <Bar dataKey="lost" fill="#ff8799" />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      {/* Drug Categories Table */}
+      {/* Performance by stock */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 mb-8">
         <div className="p-6">
           <h2 className="text-xl font-semibold text-gray-800 mb-4">Performance by stock</h2>
@@ -105,7 +107,7 @@ const ClientDashboard = () => {
               <tbody className="bg-white divide-y divide-gray-200">
                 {a?.assets.map((category, index) => (
                   <tr key={index}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{category.label.slice(0,3)+' · '+category.symbol}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"><Link to={'/client/products?'+new URLSearchParams({q:category.symbol,exchange:category.label.slice(0,3)})}>{category.label.slice(0,3)+' · '+category.symbol} ↗</Link></td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{category.total}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{category.resolved}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-green-500">{pct(category.accuracy)}</td>
@@ -200,6 +202,7 @@ const ClientDashboard = () => {
           </div>
         </div>
       </div>
+    </>}
     </div>
   );
 };

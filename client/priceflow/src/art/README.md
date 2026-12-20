@@ -1,0 +1,1 @@
+The land mask uses public-domain Natural Earth 1:110m land geometry via world-atlas 2, projected into an equirectangular path at six pixels per degree. Routes and particles are decorative. Inter Latin is distributed under the accompanying SIL Open Font License.

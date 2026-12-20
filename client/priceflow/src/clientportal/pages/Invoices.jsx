@@ -7,6 +7,8 @@ const Invoices = () => {
   const tableRef = useRef(null)
   const [cursor,setCursor]=useState('')
   const {data,error,loading,refresh}=useData('signals'+cursor)
+  const [status,setStatus]=useState(new URLSearchParams(location.search).get('status') || 'all')
+  const items=data?.items.filter(s=>status==='all'||s.status===status||(status==='resolved'&&['won','lost'].includes(s.status)))
   const exportToPDF = async () => {
     try {
     const [{default:jsPDF},{default:html2canvas}]=await Promise.all([import('jspdf'),import('html2canvas')])
@@ -37,13 +39,17 @@ const Invoices = () => {
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-2xl font-bold text-gray-800">Signal history</h1>
-        <button disabled={!data?.items.length} onClick={exportToPDF} className="bg-gray-50 text-gray-600 px-4 py-2 rounded-lg flex items-center hover:bg-gray-100">
+        <button disabled={!items?.length} onClick={exportToPDF} className="bg-gray-50 text-gray-600 px-4 py-2 rounded-lg flex items-center hover:bg-gray-100">
           <FaDownload className="mr-2" /> Export
         </button>
       </div>
-      {error || (loading?'Loading…':!data?.items.length?'No signals yet.':'')}
+      <div className="row historyTools"><select aria-label="Filter this page" value={status} onChange={e=>setStatus(e.target.value)}>
+        {['all','pending','resolved','won','lost','cancelled'].map(k=><option key={k} value={k}>{k.toUpperCase()} · current page</option>)}
+      </select>
+      {error || (loading?'Loading…':!items?.length?'No matching signals on this page.':'')}
       <button onClick={()=>cursor?setCursor(''):refresh()}>{cursor?'Latest':'Refresh'}</button>
       {data?.more && <button onClick={()=>setCursor('?before='+data.items.at(-1)._id)}> · Older</button>}
+      </div>
       <div ref={tableRef} className="bg-white rounded-xl shadow-sm overflow-hidden">
         <table className="w-full">
           <thead className="bg-gray-50">
@@ -57,7 +63,7 @@ const Invoices = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {data?.items.map((invoice) => (
+            {items?.map((invoice) => (
               <tr key={invoice._id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 text-sm font-medium text-blue-600">{title(invoice)}</td>
                 <td className="px-6 py-4 text-sm text-gray-700">{timestamp(invoice.createdAt)}</td>

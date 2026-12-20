@@ -23,7 +23,9 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. Sign up through the client portal with a password of 10–128 characters. Select **Stocks**, search by symbol, company, exchange code or ISIN, and choose **Fetch close**. **Record signal** accepts CALL/UP or PUT/DOWN. Use **Signals** for history, PDF export of the current page and cancellation. Admin users can see their own journal under Dashboard and select a stock under Pricing for a chart. Click the PriceFlow sidebar name to sign out.
+Open http://localhost:5173. Use the stock finder to carry a symbol and exchange through login or signup. The clock cycles through time zones. Drag the globe, focus it and use arrow keys, or press Home to reset its orientation. The pause control and the system reduced-motion preference limit animation.
+
+Sign up with a password of 10–128 characters. Select **Stocks** and press / to search by symbol, company, exchange code or ISIN. Choose a listing to view its completed daily candles. Hover, drag or use the arrow keys to inspect individual bars, or switch to a line chart. Choose **CALL** or **PUT**, then **Record signal** to save a manual prediction against the latest close. Use **Signals** for history, filtering the current page, PDF export and cancellation. Admin users can see their journal under Dashboard and charts under Pricing. Use **Sign out** in the header to end your session.
 
 For production set NODE_ENV=production, use HTTPS and set CLIENT_ORIGIN to the exact frontend origin, without a trailing slash. Serve the built SPA with history fallback and proxy /api to the server (default port 5000). For a separate same-site backend set VITE_API_BASE to its origin at build time. Keep credentials server-side. Cookies are HttpOnly, SameSite Strict and secure in production. Sessions expire after eight hours. Rate limits and market caches are per process. Configure shared limits before scaling horizontally.
 
