@@ -34,6 +34,17 @@ Use the stock finder to carry a symbol and exchange through login or signup. The
 
 Sign up with a password of 10–128 characters. Select **Stocks** and press / to search by symbol, company, exchange code or ISIN. Choose a listing to view its completed daily candles. Hover, drag or use the arrow keys to inspect individual bars, or switch to a line chart. Choose **CALL** or **PUT**, then **Record signal** to save a manual prediction against the latest close. Use **Signals** for history, filtering the current page, PDF export and cancellation. Admin users can see their journal under Dashboard and charts under Pricing. Use **Sign out** in the header to end your session.
 
+## Deploy on Render
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/Arhaan-Siddiquee/PriceFlow)
+
+The Blueprint uses the root Dockerfile to serve the client and API from one HTTPS origin in Singapore. It runs the free web service plan. Deploys are manual so you can review each release.
+
+1. Prepare an Atlas cluster and a database user with read and write access to the priceflow database. Enter its connection string as the Render secret `MONGO_URI`, with `/priceflow` before the query string. Use a URL-encoded password. Keep the URI out of Git and client settings.
+2. Allow the service's outbound IP ranges in the Atlas project's network access list. If the first startup failed while access was pending, redeploy after Atlas applies the changes.
+3. Check `/api/health` for `{"ready":true}`, then open `/signup/client`. A new database starts empty. Leave VITE_API_BASE unset. Configure the optional admin account in Render's environment settings.
+4. Free services sleep when idle. The next visit can take about a minute. Pending signals are checked again on startup. Continuous settlement requires an always-running service.
+
 ## Production
 
 Run `npm run setup`, `npm run build` and `npm start` from the repository root. Set `NODE_ENV=production`, supply `MONGO_URI`, and serve over HTTPS with the original Host header preserved. The default port is 5000. Keep secrets on the server. The included Compose file is for local development.

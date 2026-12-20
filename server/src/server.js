@@ -30,6 +30,7 @@ function createApp(market = createMarket()) {
   const app = express();
   const allowed = origins();
   app.disable("x-powered-by");
+  if (process.env.TRUST_PROXY_HOPS === "1") app.set("trust proxy", 1);
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const origin = req.headers.origin;
