@@ -1,32 +1,51 @@
 import { useEffect, useState } from "react";
 
+const base = (import.meta.env.VITE_API_BASE || "").trim().replace(/\/+$/, "").replace(/\/api$/, "");
+const unreachable = "PriceFlow API unavailable. Start the backend or check the API address.";
+
 export async function api(path, body, signal) {
-  const timeout = AbortSignal.timeout(35000);
-  const res = await fetch((import.meta.env.VITE_API_BASE || "") + "/api/" + path, {
-    credentials: "include",
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    ...(body && {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-  });
-  const data = await res.json().catch(() => {
-    throw Error("Cannot reach the PriceFlow server. Please try again.");
-  });
-  if (!res.ok) {
-    if (res.status === 401 && /^\/(admin|client)\//.test(location.pathname))
-      location.replace("/signin/" + location.pathname.split("/")[1]);
-    throw Error(data.message || "Request failed");
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timer = setTimeout(cancel, 35000);
+  if (signal?.aborted) cancel();
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const res = await fetch(base + "/api/" + path, {
+      credentials: "include",
+      signal: controller.signal,
+      ...(body && {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    });
+    const data = await res.json().catch(() => { throw Error(unreachable); });
+    if (!res.ok) {
+      const role = location.pathname.match(/^\/(admin|client)(?:\/|$)/i)?.[1];
+      if (res.status === 401 && role && !path.startsWith("auth/"))
+        location.replace("/signin/" + role.toLowerCase() + location.search);
+      throw Error(data.message || "Request failed");
+    }
+    return data;
+  } catch (error) {
+    if (controller.signal.aborted && !signal?.aborted)
+      throw Error("The server took too long to respond. Please retry.");
+    if (error instanceof TypeError) throw Error(unreachable);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
   }
-  return data;
 }
 
 export function useData(path, delay = 0) {
   const [revision, refresh] = useState(0);
   const [state, set] = useState({});
   useEffect(() => {
-    if (!path) return;
+    if (!path) {
+      set({});
+      return;
+    }
     const request = new AbortController();
     const timer = setTimeout(
       () =>
@@ -95,6 +114,7 @@ export function useStocks(size = 24) {
     select,
     selected,
     candles,
+    entry: detail.data?.entry,
     last: candles.at(-1),
     loading: list.loading || detail.loading,
     refresh: () => {

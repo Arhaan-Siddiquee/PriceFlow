@@ -1,10 +1,12 @@
-require("dotenv").config();
+const { settings, origins } = require("./config");
+const path = require("node:path");
+const fs = require("node:fs");
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const auth = require("./auth");
 const { createMarket, fail } = require("./market");
-const { Signal, draft, settle, analytics } = require("./signals");
+const { Signal, entryWindow, draft, settle, analytics } = require("./signals");
 const route = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res, next)).catch(next);
 function limit(max) {
@@ -26,16 +28,20 @@ function limit(max) {
 }
 function createApp(market = createMarket()) {
   const app = express();
-  const origin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+  const allowed = origins();
   app.disable("x-powered-by");
-  app.use((req, res, next) => {
+  app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (req.headers.origin && req.headers.origin !== origin)
-      fail(403, "Origin not allowed");
+    const origin = req.headers.origin;
+    if (origin && !allowed.has(origin) && origin !== "https://" + req.headers.host)
+      fail(403, "Origin not allowed. Check CLIENT_ORIGIN on the API server.");
     next();
   });
-  app.use(cors({ origin, credentials: true }));
-  app.get("/", (req, res) => res.send("PriceFlow API"));
+  app.use("/api", cors({ origin: true, credentials: true }));
+  app.get("/api/health", (req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    res.status(ready ? 200 : 503).json({ ready });
+  });
   app.use("/api", limit(120));
   app.use("/api/auth", limit(10));
   app.use(express.json({ limit: "8kb" }));
@@ -93,7 +99,7 @@ function createApp(market = createMarket()) {
     route(async (req, res) => {
       const stock = await market.lookup(req.params.id);
       const candles = await market.history(stock.id);
-      res.json({ stock, candles });
+      res.json({ stock, candles, entry: entryWindow(candles, Date.now()) });
     }),
   );
   app.post(
@@ -178,11 +184,24 @@ function createApp(market = createMarket()) {
       res.json(await analytics(req.session.owner, +days, asset));
     }),
   );
+  const dist = path.resolve(__dirname, "../../client/priceflow/dist");
+  const index = path.join(dist, "index.html");
+  if (fs.existsSync(index)) {
+    app.use(express.static(dist, { index: false }));
+    app.get(["/", "/signin/*", "/signup/*", "/client", "/admin", "/client/*", "/admin/*"],
+      (req, res) => res.sendFile(index, { headers: { "Cache-Control": "no-cache" } }));
+  } else {
+    app.get("/", (req, res) => res.send("PriceFlow API · Run npm run build in the repository root to serve the web app."));
+  }
   app.use((req, res) => res.status(404).json({ message: "Route not found" }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err.code === 11000)
-      return res.status(409).json({ message: "Record already exists" });
+      return res.status(409).json({
+        message: req.path === "/api/auth/signup"
+          ? "Account already exists. Log in with your email and password."
+          : "A signal already exists for this stock and closing date."
+      });
     if (err.http) return res.status(err.http).json({ message: err.message });
     if (err.status >= 400 && err.status < 500)
       return res.status(err.status).json({ message: "Invalid request" });
@@ -192,24 +211,23 @@ function createApp(market = createMarket()) {
   return app;
 }
 async function start() {
-  const port = Number(process.env.PORT || 5000);
-  if (
-    !Number.isInteger(port) ||
-    port < 1 ||
-    port > 65535 ||
-    !process.env.MONGO_URI
-  )
-    throw Error("Configuration");
-  await mongoose.connect(process.env.MONGO_URI, {
-    serverSelectionTimeoutMS: 5000,
-  });
+  let config;
+  try { config = settings(); }
+  catch (error) { console.error(error.message); process.exit(1); }
+  const { port, uri } = config;
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
+  } catch {
+    console.error("MongoDB connection failed. Start MongoDB or set MONGO_URI in server/.env. For a bundled local database use docker compose up --build.");
+    process.exit(1);
+  }
   await Promise.all([auth.User.init(), auth.Session.init(), Signal.init()]);
   const market = createMarket();
   const server = createApp(market).listen(port, () =>
-    console.log("PriceFlow listening on", port),
+    console.log("PriceFlow listening at http://localhost:" + port),
   );
   server.on("error", () => {
-    console.error("Listen failed");
+    console.error("Cannot listen on port " + port + ". Check PORT or stop the other process.");
     process.exit(1);
   });
   let running;

@@ -4,30 +4,41 @@ The React/Vite client and Express/Mongoose server support NSE and BSE equity loo
 
 ## Run locally
 
-Use Node 22.12+ and a running MongoDB instance. The verification environment used Node 24 and MongoDB 7. From the repository root, run the server in one terminal.
+From the repository root, choose one setup.
+
+**Docker Compose** starts the web app, API and a private MongoDB 7 instance with a persistent volume.
 
 ```sh
-cd server
-npm ci
-cp -n .env.example .env
-npm start
+docker compose up --build
 ```
 
-Set MONGO_URI in server/.env for your database. Optional ADMIN_EMAIL and ADMIN_PASSWORD (12–128 characters) enable an operator account. Public admin signup is blocked. Never reuse any credentials that were committed in the original repository. Rotate any real secrets previously tracked in server/.env.
-
-In a second terminal, start the frontend.
+**Node 22.12+ and MongoDB** uses a running local MongoDB at `mongodb://127.0.0.1:27017/priceflow` by default. For Atlas or an existing database, set `MONGO_URI` in `server/.env` before starting.
 
 ```sh
-cd client/priceflow
-npm ci
+npm run setup
 npm run dev
 ```
 
-Open http://localhost:5173. Use the stock finder to carry a symbol and exchange through login or signup. The clock cycles through time zones. Drag the globe, focus it and use arrow keys, or press Home to reset its orientation. The pause control and the system reduced-motion preference limit animation.
+Open [PriceFlow](http://localhost:5000). The Express server serves the built frontend and API together. Once built, run `npm start` to restart. For frontend hot reload, run `npm run dev --prefix client/priceflow` in a second terminal and use http://localhost:5173. Leave `VITE_API_BASE` blank for both options.
+
+## Login and troubleshooting
+
+* Create a [client account](http://localhost:5000/signup/client) first. Choose **Client** when signing back in. Accounts and journals belong to the selected database. A fresh Compose volume starts empty and is independent of any existing local or hosted database.
+* Admin login requires `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12–128 characters). Set both in `server/.env` for Node or the root `.env` for Compose and restart the app. Public admin registration is disabled. Never commit these values. Rotate any credentials previously tracked in the original repository.
+* Check [API readiness](http://localhost:5000/api/health). A ready database returns `{"ready":true}`. If the server exits, verify the MongoDB connection and port. A static frontend alone cannot handle login.
+* Use the same hostname throughout login and allow cookies. If a deployed client gets an origin error, check the exact protocol, host and port in `CLIENT_ORIGIN`. After ten authentication requests in one minute from one IP, wait for the next window.
+
+## Using PriceFlow
+
+Use the stock finder to carry a symbol and exchange through login or signup. The clock cycles through time zones. Drag the globe, focus it and use arrow keys, or press Home to reset its orientation. The pause control and the system reduced-motion preference limit animation.
 
 Sign up with a password of 10–128 characters. Select **Stocks** and press / to search by symbol, company, exchange code or ISIN. Choose a listing to view its completed daily candles. Hover, drag or use the arrow keys to inspect individual bars, or switch to a line chart. Choose **CALL** or **PUT**, then **Record signal** to save a manual prediction against the latest close. Use **Signals** for history, filtering the current page, PDF export and cancellation. Admin users can see their journal under Dashboard and charts under Pricing. Use **Sign out** in the header to end your session.
 
-For production set NODE_ENV=production, use HTTPS and set CLIENT_ORIGIN to the exact frontend origin, without a trailing slash. Serve the built SPA with history fallback and proxy /api to the server (default port 5000). For a separate same-site backend set VITE_API_BASE to its origin at build time. Keep credentials server-side. Cookies are HttpOnly, SameSite Strict and secure in production. Sessions expire after eight hours. Rate limits and market caches are per process. Configure shared limits before scaling horizontally.
+## Production
+
+Run `npm run setup`, `npm run build` and `npm start` from the repository root. Set `NODE_ENV=production`, supply `MONGO_URI`, and serve over HTTPS with the original Host header preserved. The default port is 5000. Keep secrets on the server. The included Compose file is for local development.
+
+For separate hosting, route SPA deep links to index.html and proxy /api to Express, or set `VITE_API_BASE` to the HTTPS API origin at client build time and `CLIENT_ORIGIN` to a comma-separated list of allowed frontend origins on the server. Cookies use HttpOnly and SameSite=Lax with Secure in production. Only if the sites differ, set `CROSS_SITE_COOKIES=true` for SameSite=None with Secure. Browsers can still block third-party cookies, so prefer a single origin. Sessions expire after eight hours. Rate limits and market caches are per process. Configure shared limits before scaling horizontally.
 
 ## Data and scope
 
@@ -46,10 +57,10 @@ Auth endpoints accept JSON email, password and role at POST /api/auth/signup and
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | /api/stocks | exchange ALL, NSE or BSE, q, page and limit up to 100 |
-| GET | /api/stocks/:id | URL-encoded provider key and daily OHLCV |
+| GET | /api/stocks/:id | URL-encoded provider key, daily OHLCV and entry window |
 | POST | /api/signals | asset and direction, optional reference in YYYY-MM-DD@price format for stale selection detection |
 | GET | /api/signals | Latest 50 records, optional before cursor using the last ID |
 | POST | /api/signals/:id/cancel | Cancel a pending, unexpired record |
 | GET | /api/analytics | Optional days 0, 30, 90 or 365 and asset key. Returns totals, monthly and top 100 asset groups |
 
-Run npm test in server. Set TEST_MONGO_URI to a disposable local MongoDB instance to include the HTTP integration test. It creates and drops a randomly named test database. The automated tests use fixtures exclusively in tests. Run npm run lint and npm run build in client/priceflow. No new runtime dependencies are required.
+Run `npm run lint`, `npm run build` and `npm test` from the root. Set TEST_MONGO_URI to a disposable local MongoDB instance to include HTTP integration tests. Each creates and drops a randomly named test database. The automated tests use fixtures exclusively in tests. No new runtime dependencies are required.

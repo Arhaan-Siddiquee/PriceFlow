@@ -1,0 +1,25 @@
+services:
+  db:
+    image: mongo:7.0
+    volumes:
+      - priceflow_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping:1}).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      MONGO_URI: mongodb://db:27017/priceflow
+      CLIENT_ORIGIN: http://localhost:5000,http://127.0.0.1:5000
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      UPSTOX_ACCESS_TOKEN: ${UPSTOX_ACCESS_TOKEN:-}
+volumes:
+  priceflow_data:

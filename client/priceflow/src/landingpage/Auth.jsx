@@ -7,8 +7,9 @@ import Globe from "./Globe";
 
 export default function Auth() {
   const { pathname, search } = useLocation();
-  const signup = pathname.startsWith("/signup"),
-    admin = pathname.endsWith("/admin");
+  const route = pathname.toLowerCase().replace(/\/+$/, "");
+  const signup = route.startsWith("/signup"),
+    admin = route.endsWith("/admin");
   const [visible, see] = useState(false),
     [busy, wait] = useState(false),
     [error, setError] = useState("");
@@ -25,6 +26,10 @@ export default function Auth() {
         ...body,
         role: admin ? "admin" : "client",
       });
+      const session = await api("session");
+      if (!role || session.role !== role) {
+        throw Error("Your browser did not keep the session. Allow cookies and use the same site for the app and API.");
+      }
       navigate("/" + role + "/" + (next ? (admin ? "pricelist" : "products") + search : "dashboard"), {
         replace: true,
       });
@@ -52,7 +57,7 @@ export default function Auth() {
               <Link
                 key={r}
                 to={"/signin/" + r + search}
-                aria-current={pathname.endsWith(r) ? "page" : undefined}
+                aria-current={route.endsWith(r) ? "page" : undefined}
               >
                 {r === "admin" ? "Admin" : "Client"}
               </Link>

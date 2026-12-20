@@ -26,26 +26,33 @@ const Session = mongoose.model(
   }),
 );
 const digest = (token) => createHash("sha256").update(token).digest("hex");
+const crossSite = process.env.CROSS_SITE_COOKIES === "true";
 const cookies = {
   httpOnly: true,
-  sameSite: "strict",
-  secure: process.env.NODE_ENV === "production",
+  sameSite: crossSite ? "none" : "lax",
+  secure: crossSite || process.env.NODE_ENV === "production",
   path: "/",
 };
 const maxAge = 8 * 3600000;
+
+function sessionId(req) {
+  const token = req.headers.cookie?.match(/(?:^|;\s*)pf=([a-f0-9]{64})(?:;|$)/)?.[1];
+  return token && digest(token);
+}
 
 function install(app, route) {
   app.post(
     "/api/auth/:action",
     route(async (req, res) => {
       const { action } = req.params;
-      const { email, password, role } = req.body;
+      const { password, role } = req.body;
+      const email = typeof req.body.email === "string" ? req.body.email.trim() : "";
       if (
         !["signin", "signup"].includes(action) ||
         !["admin", "client"].includes(role) ||
         typeof email !== "string" ||
         email.length > 254 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        !/^[^\s@:]+@[^\s@]+\.[^\s@]+$/.test(email) ||
         typeof password !== "string" ||
         password.length < 10 ||
         password.length > 128
@@ -55,17 +62,18 @@ function install(app, route) {
       let user;
       if (role === "admin") {
         const secret = process.env.ADMIN_PASSWORD;
+        if (action === "signup") fail(403, "Public administrator registration is disabled.");
+        const operator = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+        if (!operator || !secret || secret.length < 12 || secret.length > 128)
+          fail(503, "Administrator login is not configured. Use Client for a personal account.");
         if (
-          action === "signup" ||
-          !secret ||
-          secret.length < 12 ||
-          address !== process.env.ADMIN_EMAIL?.toLowerCase() ||
+          address !== operator ||
           !timingSafeEqual(
             Buffer.from(digest(secret)),
             Buffer.from(digest(password)),
           )
         )
-          fail(403, "Administrator access requires a configured account.");
+          fail(401, "Invalid credentials");
         user = await User.findOneAndUpdate(
           { email: "admin:" + address, role },
           { $setOnInsert: { role } },
@@ -92,32 +100,25 @@ function install(app, route) {
         role,
         expires: new Date(Date.now() + maxAge),
       });
+      const previous = sessionId(req);
+      if (previous) await Session.deleteOne({ _id: previous });
       res.cookie("pf", token, { ...cookies, maxAge }).json({ role });
     }),
   );
-  app.use(
-    "/api",
-    route(async (req, res, next) => {
-      const token = req.headers.cookie?.match(
-        /(?:^|;\s*)pf=([a-f0-9]{64})(?:;|$)/,
-      )?.[1];
-      req.session =
-        token &&
-        (await Session.findOne({
-          _id: digest(token),
-          expires: { $gt: new Date() },
-        }).lean());
-      if (!req.session) fail(401, "Please sign in");
-      next();
-    }),
-  );
-  app.get("/api/session", (req, res) => res.json({ role: req.session.role }));
-  app.post(
-    "/api/logout",
-    route(async (req, res) => {
-      await Session.deleteOne({ _id: req.session._id });
-      res.clearCookie("pf", cookies).json({ ok: true });
-    }),
-  );
+  app.post("/api/logout", route(async (req, res) => {
+    const id = sessionId(req);
+    if (id) await Session.deleteOne({ _id: id });
+    res.clearCookie("pf", cookies).json({ ok: true });
+  }));
+  app.use("/api", route(async (req, res, next) => {
+    const id = sessionId(req);
+    req.session = id && await Session.findOne({
+      _id: id, expires: { $gt: new Date() }
+    }).lean();
+    if (req.method === "GET" && req.path === "/session")
+      return res.json({ role: req.session?.role || null });
+    if (!req.session) fail(401, "Please sign in");
+    next();
+  }));
 }
 module.exports = { install, User, Session };

@@ -29,16 +29,26 @@ schema.index({ owner: 1, source: 1, createdAt: -1 });
 schema.index({ status: 1, checkAt: 1 });
 const Signal = mongoose.model("Signal", schema);
 
+function entryWindow(rows, now) {
+  const last = rows.at(-1);
+  const close = closeTime(last?.date);
+  if (!Number.isFinite(close) || ist(close) !== last.date ||
+      !Number.isFinite(last.close) || last.close <= 0 || now < close + 1800000)
+    return { open: false, reason: "No completed close" };
+  let expiry = close + day;
+  while ([0, 6].includes(new Date(expiry).getUTCDay())) expiry += day;
+  const cutoff = expiry - 375 * 60000;
+  if (now >= cutoff)
+    return { open: false, reason: "Entry closed or data stale. Wait for a fresh close after 16:00 IST." };
+  return { open: true, expiresAt: new Date(expiry), closesAt: new Date(cutoff) };
+}
+
 function draft(stock, rows, direction, now) {
   if (!["CALL", "PUT", "UP", "DOWN"].includes(direction))
     fail(400, "Choose CALL or PUT");
+  const entry = entryWindow(rows, now);
+  if (!entry.open) fail(422, entry.reason);
   const last = rows.at(-1);
-  if (!last || now < closeTime(last.date) + 1800000)
-    fail(422, "No completed close");
-  let expiry = closeTime(last.date) + day;
-  while ([0, 6].includes(new Date(expiry).getUTCDay())) expiry += day;
-  if (now >= expiry - 375 * 60000)
-    fail(422, "Entry closed or data stale. Wait for a fresh session close.");
   return {
     asset: stock.id,
     symbol: stock.symbol,
@@ -46,8 +56,8 @@ function draft(stock, rows, direction, now) {
     entryDate: last.date,
     source: "manual",
     direction: ["UP", "CALL"].includes(direction) ? "CALL" : "PUT",
-    expiresAt: new Date(expiry),
-    checkAt: new Date(expiry + 1800000),
+    expiresAt: entry.expiresAt,
+    checkAt: new Date(+entry.expiresAt + 1800000),
   };
 }
 
@@ -62,7 +72,7 @@ function outcome(signal, rows, now) {
     return { status: "cancelled", reason: "Invalid signal" };
   if (now < expiry + 1800000) return null;
   const row = rows.find((r) => r.date === ist(expiry));
-  if (!row)
+  if (!Number.isFinite(row?.close) || row.close <= 0)
     return now >= expiry + 2 * day
       ? { status: "cancelled", reason: "Missing expiry close" }
       : null;
@@ -177,4 +187,4 @@ async function analytics(owner, days, asset) {
       .slice(0, 100),
   };
 }
-module.exports = { Signal, draft, outcome, settle, summarize, analytics };
+module.exports = { Signal, entryWindow, draft, outcome, settle, summarize, analytics };

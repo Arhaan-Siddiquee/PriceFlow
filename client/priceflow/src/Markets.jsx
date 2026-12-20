@@ -16,7 +16,7 @@ import StockPages from "./StockPages";
 const StockDashboard = lazy(() => import("./StockDashboard"));
 const money = (n) =>
   "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function History({ stock, rows, role }) {
+function History({ stock, rows, role, entry, refresh }) {
   const [limit, setLimit] = useState(30),
     [index, inspect] = useState(null),
     [line, switchChart] = useState(false);
@@ -147,6 +147,11 @@ function History({ stock, rows, role }) {
           <Link className="lime" to={role === "client" ? "/client/invoices" : "/admin/dashboard"}>
             Signal saved · View journal <ArrowUpRight />
           </Link>
+        ) : entry?.open === false ? (
+          <>
+            <p role="status">{entry.reason}</p>
+            <button className="lime" onClick={refresh}>Refresh</button>
+          </>
         ) : (
           <>
             <strong>Manual signal</strong>
@@ -171,7 +176,7 @@ function History({ stock, rows, role }) {
     </>
   );
 }
-History.propTypes = { stock: PropTypes.object, rows: PropTypes.array, role: PropTypes.string };
+History.propTypes = { entry: PropTypes.object, refresh: PropTypes.func, stock: PropTypes.object, rows: PropTypes.array, role: PropTypes.string };
 
 export default function Markets() {
   const { pathname } = useLocation();
@@ -310,7 +315,7 @@ export default function Markets() {
               {stock.name} · {stock.isin}
             </p>
             {selected?.id === stock.id && last ? (
-              <History stock={stock} rows={candles} role={role} />
+              <History entry={market.entry} refresh={market.refresh} stock={stock} rows={candles} role={role} />
             ) : loading ? (
               <div className="startup">Fetching daily closes…</div>
             ) : (

@@ -1,0 +1,13 @@
+{
+  "name": "priceflow-app",
+  "private": true,
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "setup": "npm ci --prefix server && npm ci --include=dev --prefix client/priceflow",
+    "build": "npm run build --prefix client/priceflow",
+    "start": "node server/src/server.js",
+    "dev": "npm run build && npm start",
+    "test": "npm test --prefix server",
+    "lint": "npm run lint --prefix client/priceflow"
+  }
+}

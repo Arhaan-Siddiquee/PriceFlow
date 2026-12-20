@@ -207,3 +207,22 @@ test("rate limit cooldown blocks subsequent assets and failed data is never subs
     { http: 502 },
   );
 });
+
+test("entry preview and submission agree at the exact IST boundaries", () => {
+  const { entryWindow } = require("../src/signals");
+  const start = Date.parse("2026-12-18T16:00:00+05:30");
+  const cutoff = Date.parse("2026-12-21T09:15:00+05:30");
+  for (const [time, open] of [[start - 1, false], [start, true], [cutoff - 1, true], [cutoff, false]]) {
+    const window = entryWindow(rows, time);
+    assert.equal(window.open, open);
+    if (open) {
+      assert.equal(+window.closesAt, cutoff);
+      assert.deepEqual(window.expiresAt, draft(stock, rows, "PUT", time).expiresAt);
+    } else assert.throws(() => draft(stock, rows, "PUT", time), { http: 422 });
+  }
+  const signal = draft(stock, rows, "PUT", start);
+  for (const close of [NaN, null, 0, -1]) {
+    assert.equal(entryWindow([{ ...rows[0], close }], start).open, false);
+    assert.equal(outcome(signal, [{ date: "2026-12-21", close }], +signal.expiresAt + day), null);
+  }
+});

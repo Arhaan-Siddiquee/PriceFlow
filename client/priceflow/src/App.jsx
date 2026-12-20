@@ -35,7 +35,7 @@ function RouteWithNavbar() {
   const session = useData(role ? "session" : null);
   if (role && session.loading) return <div className="startup">Checking session…</div>;
   if (role && session.error) return <button onClick={session.refresh}>{session.error} · Retry</button>;
-  if (role && session.data?.role !== role) return <Navigate replace to={"/signin/" + role} />;
+  if (role && session.data?.role !== role) return <Navigate replace to={"/signin/" + role + location.search} />;
   return (
     <>
       <Routes>
